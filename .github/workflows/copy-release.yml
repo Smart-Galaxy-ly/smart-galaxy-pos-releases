@@ -1,0 +1,28 @@
+# Copies a published release from the program's repository into this one, on GitHub's own
+# network, and checks the program file against its checksum on the way.
+name: Copy release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to copy, for example v1.1.2
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          FROM: Smart-Galaxy-ly/smart-galaxy-pos
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$FROM" --dir files
+          (cd files && sha256sum -c unicentaopos.jar.sha256)
+          gh api "repos/$FROM/releases/tags/$TAG" --jq .body > notes.md
+          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md
